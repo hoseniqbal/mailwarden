@@ -96,7 +96,7 @@ class MailWarden_Admin {
 		add_menu_page( __( 'MailWarden', 'mailwarden' ), __( 'MailWarden', 'mailwarden' ), self::CAP, self::PAGE, array( __CLASS__, 'render' ), $icon, 57 );
 		add_submenu_page( self::PAGE, __( 'Overview', 'mailwarden' ), __( 'Overview', 'mailwarden' ), self::CAP, self::PAGE, array( __CLASS__, 'render' ) );
 		$tabs = self::tabs();
-		foreach ( array_intersect( array_keys( self::tabs() ), array( 'log', 'settings', 'pro' ) ) as $tab ) {
+		foreach ( array_intersect( array_keys( self::tabs() ), array( 'log', 'settings' ) ) as $tab ) {
 			add_submenu_page( self::PAGE, $tabs[ $tab ], $tabs[ $tab ], self::CAP, 'admin.php?page=' . self::PAGE . '&tab=' . $tab );
 		}
 	}
@@ -113,7 +113,7 @@ class MailWarden_Admin {
 			return $file;
 		}
 		$tab = self::current_tab();
-		return 'overview' === $tab ? self::PAGE : 'admin.php?page=' . self::PAGE . '&tab=' . $tab;
+		return in_array( $tab, array( 'overview', 'pro' ), true ) ? self::PAGE : 'admin.php?page=' . self::PAGE . '&tab=' . $tab;
 	}
 
 	/**
