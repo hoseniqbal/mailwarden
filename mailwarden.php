@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       MailWarden: Order Email Delivery Checker for WooCommerce
- * Plugin URI:        https://github.com/hoseniqbal/mailwarden
+ * Plugin URI:        https://wardenplugins.com/plugins/mailwarden/
  * Description:       See every email WooCommerce sent for an order, whether it worked, and resend it in one click. Warns you when order emails start failing.
  * Version:           1.0.0
  * Requires at least: 6.2
