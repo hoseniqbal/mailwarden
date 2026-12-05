@@ -54,7 +54,7 @@ Only the invoice email. Turn the others on in WooCommerce, Settings, Emails firs
 
 = Does it send data anywhere? =
 
-No. The only outside lookup is a DNS query for your own domain's SPF and DMARC records, cached for 12 hours.
+No. The only outside lookup is a DNS query for your own domain's SPF and DMARC records, cached for 12 hours. Test emails and failure warnings are sent through your site's own email setup to the address you choose.
 
 == Screenshots ==
 
