@@ -30,6 +30,7 @@ class MailWarden_Admin {
 		add_action( 'admin_notices', array( __CLASS__, 'failure_notice' ) );
 		add_action( 'admin_post_mailwarden_resend', array( __CLASS__, 'handle_resend' ) );
 		add_action( 'admin_post_mailwarden_test', array( __CLASS__, 'handle_test' ) );
+		add_action( 'admin_post_mailwarden_dns', array( __CLASS__, 'handle_dns' ) );
 		add_action( 'admin_post_mailwarden_dismiss', array( __CLASS__, 'handle_dismiss' ) );
 		add_filter( 'option_page_capability_mailwarden', array( __CLASS__, 'capability' ) );
 		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ) );
@@ -342,6 +343,21 @@ class MailWarden_Admin {
 	}
 
 	/**
+	 * Look up the domain's SPF and DMARC records, only when the admin asks.
+	 *
+	 * @return void
+	 */
+	public static function handle_dns() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'mailwarden' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mailwarden_dns' );
+		MailWarden_Setup::lookup();
+		wp_safe_redirect( self::url() );
+		exit;
+	}
+
+	/**
 	 * Send a test email.
 	 *
 	 * @return void
@@ -519,6 +535,13 @@ class MailWarden_Admin {
 					</li>
 				<?php endforeach; ?>
 			</ul>
+			<?php if ( '' !== MailWarden_Setup::dns_domain() ) : ?>
+				<form class="mailwarden-actions mw-inline" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="mailwarden_dns">
+					<?php wp_nonce_field( 'mailwarden_dns' ); ?>
+					<?php submit_button( MailWarden_Setup::dns_checked() ? __( 'Check DNS records again', 'mailwarden' ) : __( 'Check DNS records', 'mailwarden' ), 'secondary', 'submit', false ); ?>
+				</form>
+			<?php endif; ?>
 		</section>
 
 		<form class="mailwarden-actions mw-inline" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

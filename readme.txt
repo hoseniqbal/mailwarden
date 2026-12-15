@@ -21,7 +21,7 @@ MailWarden answers that on the order screen itself.
 * **Order emails box.** Every order shows which WooCommerce emails were sent, when, to which address, and whether WordPress handed them to the mail server. When one failed, you see the reason.
 * **Resend in one click.** Pick an email (processing, completed, invoice, new order and more) and resend it. The resend is recorded too, with a note on the order.
 * **Failure warning.** When several order emails fail within an hour, a warning appears at the top of every admin screen, so a broken mail setup does not go unnoticed for days.
-* **Setup check.** Shows whether you send through an SMTP plugin, whether your From address matches your domain, and whether your domain has SPF and DMARC records. Each check says what to do next.
+* **Setup check.** Shows whether you send through an SMTP plugin, whether your From address matches your domain, and, when you press "Check DNS records", whether your domain has SPF and DMARC records. Each check says what to do next.
 * **Test email** to any address, with the exact error when it fails.
 * **Email log** with a "Failed only" filter.
 
@@ -29,7 +29,7 @@ MailWarden is not a general mail log. It focuses on WooCommerce order emails and
 
 = Privacy =
 
-Only the email type, a shortened recipient (ja***@example.com), the subject and the result are stored. Message bodies are never stored. The setup check looks up your own domain's public DNS records (SPF and DMARC) from your server; nothing is sent to any other service.
+Only the email type, a shortened recipient (ja***@example.com), the subject and the result are stored. Message bodies are never stored. The plugin never looks anything up on its own. Only when you press "Check DNS records" on the Overview does your server query the public DNS records (SPF and DMARC) of your own From domain. Nothing is sent to any other service.
 
 == Installation ==
 
@@ -54,7 +54,7 @@ Only the invoice email. Turn the others on in WooCommerce, Settings, Emails firs
 
 = Does it send data anywhere? =
 
-No. The only outside lookup is a DNS query for your own domain's SPF and DMARC records, cached for 12 hours. Test emails and failure warnings are sent through your site's own email setup to the address you choose.
+No. The only outside lookup is a DNS query for your own domain's SPF and DMARC records, and it only happens when you press "Check DNS records". The result is kept for 12 hours. Test emails and failure warnings are sent through your site's own email setup to the address you choose.
 
 == Screenshots ==
 

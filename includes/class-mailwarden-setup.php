@@ -61,30 +61,80 @@ class MailWarden_Setup {
 	}
 
 	/**
-	 * TXT records, cached for 12 hours.
+	 * Domain of the From address, or '' for free mail providers.
+	 *
+	 * @return string
+	 */
+	public static function dns_domain() {
+		$from_domain = self::bare( substr( (string) strrchr( self::from_address(), '@' ), 1 ) );
+		return in_array( $from_domain, self::free_domains(), true ) ? '' : $from_domain;
+	}
+
+	/**
+	 * Free mail providers.
+	 *
+	 * @return string[]
+	 */
+	private static function free_domains() {
+		return array( 'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'live.com', 'aol.com', 'icloud.com', 'yandex.com', 'proton.me', 'protonmail.com' );
+	}
+
+	/**
+	 * Saved TXT records from the last lookup the admin asked for.
+	 *
+	 * Nothing is looked up here. DNS queries only happen in lookup(), which
+	 * runs when an admin presses "Check DNS records".
 	 *
 	 * @param string $domain Domain.
-	 * @return array|null Null when DNS lookups are not possible here.
+	 * @return array|null|false Records, null when DNS lookups are not possible here, false when not checked yet.
 	 */
 	private static function txt( $domain ) {
 		$cache = get_transient( 'mailwarden_dns' );
-		$cache = is_array( $cache ) ? $cache : array();
-		if ( isset( $cache[ $domain ] ) ) {
+		if ( is_array( $cache ) && array_key_exists( $domain, $cache ) ) {
 			return $cache[ $domain ];
 		}
-		if ( ! function_exists( 'dns_get_record' ) ) {
-			return null;
+		return false;
+	}
+
+	/**
+	 * Look up the SPF and DMARC TXT records of the From domain.
+	 *
+	 * Only called when an admin presses "Check DNS records". The result is
+	 * kept for 12 hours so the overview can show it.
+	 *
+	 * @return void
+	 */
+	public static function lookup() {
+		$domain = self::dns_domain();
+		if ( '' === $domain ) {
+			return;
 		}
-		$records = @dns_get_record( $domain, DNS_TXT ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failed lookup is reported to the user, not as a PHP warning.
-		$txt     = array();
-		foreach ( (array) $records as $record ) {
-			if ( isset( $record['txt'] ) ) {
-				$txt[] = (string) $record['txt'];
+		$cache = array();
+		foreach ( array( $domain, '_dmarc.' . $domain ) as $name ) {
+			if ( ! function_exists( 'dns_get_record' ) ) {
+				$cache[ $name ] = null;
+				continue;
 			}
+			$records = @dns_get_record( $name, DNS_TXT ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failed lookup is reported to the user, not as a PHP warning.
+			$txt     = array();
+			foreach ( (array) $records as $record ) {
+				if ( isset( $record['txt'] ) ) {
+					$txt[] = (string) $record['txt'];
+				}
+			}
+			$cache[ $name ] = $txt;
 		}
-		$cache[ $domain ] = $txt;
 		set_transient( 'mailwarden_dns', $cache, 12 * HOUR_IN_SECONDS );
-		return $txt;
+	}
+
+	/**
+	 * Has the admin checked the DNS records in the last 12 hours?
+	 *
+	 * @return bool
+	 */
+	public static function dns_checked() {
+		$domain = self::dns_domain();
+		return '' !== $domain && false !== self::txt( $domain );
 	}
 
 	/**
@@ -122,7 +172,7 @@ class MailWarden_Setup {
 		$from        = self::from_address();
 		$from_domain = self::bare( substr( strrchr( $from, '@' ), 1 ) );
 		$site_domain = self::bare( wp_parse_url( home_url(), PHP_URL_HOST ) );
-		$free        = in_array( $from_domain, array( 'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'live.com', 'aol.com', 'icloud.com', 'yandex.com', 'proton.me', 'protonmail.com' ), true );
+		$free        = in_array( $from_domain, self::free_domains(), true );
 		$matches     = $from_domain === $site_domain || ( '' !== $site_domain && str_ends_with( $site_domain, '.' . $from_domain ) );
 		$out[]       = array(
 			'state' => $free ? 'bad' : ( $matches ? 'ok' : 'warn' ),
@@ -137,7 +187,17 @@ class MailWarden_Setup {
 					: sprintf( __( 'Order emails are sent from %1$s but your website is %2$s. Make sure your mail service is allowed to send for that domain.', 'mailwarden' ), $from, $site_domain ) ),
 		);
 
-		if ( ! $free && '' !== $from_domain ) {
+		if ( ! $free && '' !== $from_domain && false === self::txt( $from_domain ) ) {
+			$out[] = array(
+				'state' => 'warn',
+				'title' => __( 'SPF and DMARC records', 'mailwarden' ),
+				'text'  => sprintf(
+					/* translators: %s: domain */
+					__( 'Not checked yet. Press "Check DNS records" below to look up the public SPF and DMARC records of %s. This sends a DNS query for your domain from your server.', 'mailwarden' ),
+					$from_domain
+				),
+			);
+		} elseif ( ! $free && '' !== $from_domain ) {
 			$txt   = self::txt( $from_domain );
 			$spf   = null === $txt ? null : (bool) preg_grep( '/^v=spf1/i', $txt );
 			$out[] = array(
@@ -152,6 +212,7 @@ class MailWarden_Setup {
 						: sprintf( __( '%s has no SPF record, so receivers cannot tell your emails are genuine. Your mail service shows the record to add at your domain provider.', 'mailwarden' ), $from_domain ) ),
 			);
 			$dmarc = self::txt( '_dmarc.' . $from_domain );
+			$dmarc = false === $dmarc ? null : $dmarc;
 			$has   = null === $dmarc ? null : (bool) preg_grep( '/^v=DMARC1/i', $dmarc );
 			$out[] = array(
 				'state' => null === $has ? 'warn' : ( $has ? 'ok' : 'warn' ),
